@@ -33,8 +33,14 @@ canvas{display:block;width:100%;height:100%}
 .over[hidden]{display:none}
 .over h2{font:400 clamp(30px,8vw,46px)/1.05 "Alfa Slab One",Georgia,serif;margin:0;color:var(--sand);text-shadow:0 3px 0 #000}
 .over p{margin:0;max-width:30ch}
-.stats{display:grid;grid-template-columns:auto auto;gap:2px 16px;text-align:left;font-weight:600}
-.stats span:nth-child(even){text-align:right;color:var(--sand)}
+.stats{display:grid;grid-template-columns:auto auto auto;gap:2px 18px;text-align:left;font-weight:600;font-variant-numeric:tabular-nums}
+.stats .c{opacity:.75;font-weight:400}
+.stats .v{text-align:right;color:var(--sand)}
+.stats .t{border-top:1px solid #fff5;padding-top:4px;margin-top:2px;font-size:19px}
+button.link{background:none;box-shadow:none;color:var(--ink);font:600 14px "Work Sans",sans-serif;text-decoration:underline;padding:6px 10px;min-height:0}
+.scoring{margin-top:16px;font-size:15px}
+.scoring h3{font:400 18px "Alfa Slab One",Georgia,serif;color:var(--sand);margin:0 0 4px}
+.scoring p{margin:2px 0}
 button{font:400 18px "Alfa Slab One",Georgia,serif;background:var(--torch);color:#2a1406;border:0;border-radius:10px;padding:12px 26px;min-height:44px;cursor:pointer;box-shadow:0 4px 0 #8a3f0e}
 button:active{transform:translateY(2px);box-shadow:0 2px 0 #8a3f0e}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -70,6 +76,7 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <div class="frame" id="frame">
 <div class="hud">
 <span>Distance<b id="dist">0 m</b></span>
+<span>Score<b id="score">0</b></span>
 <span>Bananas<b id="idols">0</b></span>
 <span>Best<b id="best">0</b></span>
 <span class="meter">Boulder gap <span class="bar"><i id="gap"></i></span></span>
@@ -80,8 +87,10 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <h2 id="ovTitle">Boulder Run</h2>
 <p id="ovText">You swiped the sacred banana. The floor clicked. Something very large just started rolling. It is not very good at steering.</p>
 <div class="stats" id="ovStats" hidden></div>
+<p id="namePrompt" hidden>Pick a name once. Every run after this posts to the leaderboard automatically.</p>
 <form id="sub" hidden><input id="nm" maxlength="16" placeholder="Your name" autocomplete="nickname" aria-label="Your name"><button id="subBtn">Submit score</button></form>
 <p id="subMsg" hidden></p>
+<button id="chg" class="link" type="button" hidden>Change name</button>
 <button id="go">Start running</button>
 <p style="font-size:14px;opacity:.85">Space or Enter to start</p>
 </div>
@@ -100,11 +109,11 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <span><kbd>M</kbd> mute</span>
 <span>Touch: drag to steer, tap to jump</span>
 </div>
+<section class="scoring"><h3>How scoring works</h3><p>1 point per metre you run</p><p>+100 for each banana</p><p>+25 for each close call (passing an obstacle without touching it)</p><p>Hits don't cost points: they let the boulder catch up.</p></section>
 <div class="legend">
 <span>Rocks, pits, snakes: jump them</span>
 <span>Pillars and darts: dodge them</span>
 <span>Mud slows you down</span>
-<span>Close calls and bananas score bonus</span>
 <span>The boulder drifts: sidestep it if it catches you</span>
 </div>
 </div>
@@ -226,19 +235,28 @@ async function loadBoard(){
     $('lb').replaceChildren(...rows.map(r=>{const li=document.createElement('li'),n=document.createElement('span'),b=document.createElement('b');n.textContent=r.name;b.textContent=r.score;li.append(n,b);return li}));
   }catch(e){boardMsg('Leaderboard unavailable here.')}
 }
-$('sub').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const name=$('nm').value.trim().slice(0,16),msg=$('subMsg');
-  if(!name||!lastRun){$('nm').focus();return}
-  try{localStorage.setItem('boulderRunName',name)}catch(e){}
-  $('subBtn').disabled=true;
+const getName=()=>{try{return localStorage.getItem('boulderRunName')||''}catch(e){return''}};
+async function postRun(name){
+  const msg=$('subMsg'),run=lastRun;if(!run)return;
+  $('sub').hidden=true;$('namePrompt').hidden=true;msg.hidden=false;msg.textContent='Posting your score as '+name+'…';
   try{
-    await sb('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({name,...lastRun})});
-    $('sub').hidden=true;msg.textContent='Score saved. Check the board.';lastRun=null;loadBoard();
-  }catch(err){$('subBtn').disabled=false;msg.textContent='Could not save the score. Try again.'}
-  msg.hidden=false;
+    await sb('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({name,...run})});
+    lastRun=null;msg.textContent='Posted to the leaderboard as '+name+'.';$('chg').hidden=false;loadBoard();
+  }catch(err){msg.textContent='Could not post the score.';$('nm').value=name;$('subBtn').textContent='Try again';$('sub').hidden=false}
+}
+$('sub').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('nm').value.trim().slice(0,16);
+  if(!name){$('nm').focus();return}
+  try{localStorage.setItem('boulderRunName',name)}catch(e){}
+  if(lastRun)postRun(name);
+  else{$('sub').hidden=true;$('subMsg').textContent='Your next runs will post as '+name+'.';$('subMsg').hidden=false;$('chg').hidden=false}
 });
+$('chg').addEventListener('click',()=>{$('chg').hidden=true;$('nm').value=getName();$('subBtn').textContent='Save name';$('sub').hidden=false;$('nm').focus()});
 loadBoard();
+// keep the board live: re-check every 8 s while the tab is visible
+const boardTimer=setInterval(()=>{if(lbOn&&!document.hidden)loadBoard()},8000);
+document.addEventListener('visibilitychange',()=>{if(lbOn&&!document.hidden)loadBoard()});
 setMute(muted);$('snd').addEventListener('click',()=>{audioInit();setMute(!muted)});
 const fs=$('fs'),frameEl=$('frame');
 if(document.fullscreenEnabled){fs.hidden=false;fs.addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await frameEl.requestFullscreen()}catch(e){fs.hidden=true}})}
@@ -375,11 +393,12 @@ function die(){
   setTimeout(()=>{
     $('ovTitle').textContent='Flattened!';
     $('ovText').textContent=nb?'New best run. The boulder is unimpressed.':'The boulder caught up. The banana survived. You did not.';
-    const rows=[['Distance',dist+' m'],['Bananas',S.idols],['Close calls',S.close],['Score',score],['Best',best]];
-    const st=$('ovStats');st.innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');st.hidden=false;
+    const rows=[['Distance',dist+' m × 1',dist],['Bananas',S.idols+' × 100',S.idols*100],['Close calls',S.close+' × 25',S.close*25]];
+    const st=$('ovStats');st.innerHTML=rows.map(r=>`<span>${r[0]}</span><span class="c">${r[1]}</span><span class="v">${r[2]}</span>`).join('')+`<span class="t">Score</span><span class="t"></span><span class="t v">${score}</span><span>Best</span><span></span><span class="v">${best}</span>`;st.hidden=false;
     $('go').textContent='Run again';$('over').hidden=false;
     $('subMsg').hidden=true;
-    if(lbOn&&score>0){$('sub').hidden=false;$('subBtn').disabled=false;try{$('nm').value=localStorage.getItem('boulderRunName')||''}catch(e){}}
+    $('chg').hidden=true;$('namePrompt').hidden=true;$('sub').hidden=true;
+    if(lbOn&&score>0){const n=getName();if(n)postRun(n);else{$('namePrompt').hidden=false;$('nm').value='';$('subBtn').textContent='Post score';$('sub').hidden=false}}
   },900);
 }
 
@@ -595,6 +614,7 @@ let hudT=0;
 function hud(){
   $('dist').textContent=Math.floor(S.y/10)+' m';
   $('idols').textContent=S.idols;
+  $('score').textContent=Math.floor(S.y/10)+S.bonus;
   $('best').textContent=best;
   const f=Math.max(0,Math.min(1,(S.gap-BR)/(GMAX-BR)));
   const g=$('gap');g.style.width=(f*100)+'%';g.style.background=f<.25?'#e0402a':f<.5?'#ef9a2a':'#7fd36a';
