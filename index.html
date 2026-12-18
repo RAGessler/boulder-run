@@ -45,6 +45,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .frame:fullscreen{--sw:min(calc(100vw - 20px),calc((100vh - 64px)*.8));width:100%;height:100%;max-width:none;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
 .frame:fullscreen>*{width:var(--sw)}
 kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3;border-radius:5px;padding:1px 6px}
+#sub{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#nm{font:16px "Work Sans",sans-serif;padding:10px 12px;border-radius:10px;border:2px solid #6b5539;background:#1a120a;color:var(--ink);width:12em;min-height:44px}
+#nm:focus-visible{outline:3px solid var(--torch)}
+#subBtn{font-size:16px;padding:10px 18px}
+.board{background:#0003;border-radius:12px;padding:10px 14px 12px;margin-bottom:16px}
+.board h3{font:400 20px "Alfa Slab One",Georgia,serif;color:var(--sand);margin:0 0 6px}
+.board ol{margin:0;padding-left:1.6em;font-size:15px}
+.board li{padding:2px 0}
+.board li span{display:inline-block;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.board li b{float:right;color:var(--sand)}
 .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;margin-top:10px;font-size:15px;opacity:.85}
 </style>
 </head>
@@ -70,6 +80,8 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <h2 id="ovTitle">Boulder Run</h2>
 <p id="ovText">You swiped the sacred banana. The floor clicked. Something very large just started rolling. It is not very good at steering.</p>
 <div class="stats" id="ovStats" hidden></div>
+<form id="sub" hidden><input id="nm" maxlength="16" placeholder="Your name" autocomplete="nickname" aria-label="Your name"><button id="subBtn">Submit score</button></form>
+<p id="subMsg" hidden></p>
 <button id="go">Start running</button>
 <p style="font-size:14px;opacity:.85">Space or Enter to start</p>
 </div>
@@ -80,6 +92,7 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 </div>
 </div>
 <div class="side">
+<section class="board" id="board"><h3>Top runs</h3><ol id="lb"><li>Loading…</li></ol></section>
 <div class="help">
 <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> steer</span>
 <span><kbd>↓</kbd> <kbd>S</kbd> or <kbd>Shift</kbd> sprint</span>
@@ -175,6 +188,7 @@ const keys={};let ptr=null;
 const K={left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD'],sprint:['ArrowDown','KeyS','ShiftLeft','ShiftRight'],jump:['Space','ArrowUp','KeyW']};
 const down=a=>K[a].some(k=>keys[k]);
 addEventListener('keydown',e=>{
+  if(e.target.closest?.('input,textarea'))return;
   if([...K.left,...K.right,...K.sprint,...K.jump].includes(e.code))e.preventDefault();
   if(keys[e.code])return;keys[e.code]=true;
   if(e.code==='KeyM'){audioInit();setMute(!muted);return}
@@ -194,6 +208,37 @@ ts.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true});
 for(const ev of['pointerup','pointerleave','pointercancel'])ts.addEventListener(ev,()=>touchSprint=false);
 $('tJump').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play')jump();else start()});
 $('go').addEventListener('click',start);
+// ---------- shared leaderboard (Supabase REST) ----------
+const SB_URL='',SB_KEY='';
+const lbOn=!!(SB_URL&&SB_KEY);
+let lastRun=null;
+async function sb(path,opt={}){
+  const r=await fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json',...(opt.headers||{})}});
+  if(!r.ok)throw new Error(r.status+' '+await r.text());
+  return r.status===201||r.status===204?null:r.json();
+}
+function boardMsg(t){const li=document.createElement('li');li.textContent=t;$('lb').replaceChildren(li)}
+async function loadBoard(){
+  if(!lbOn){$('board').hidden=true;return}
+  try{
+    const rows=await sb('scores?select=name,score&order=score.desc,created_at.asc&limit=10');
+    if(!rows.length)return boardMsg('No runs yet. Be the first.');
+    $('lb').replaceChildren(...rows.map(r=>{const li=document.createElement('li'),n=document.createElement('span'),b=document.createElement('b');n.textContent=r.name;b.textContent=r.score;li.append(n,b);return li}));
+  }catch(e){boardMsg('Leaderboard unavailable here.')}
+}
+$('sub').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('nm').value.trim().slice(0,16),msg=$('subMsg');
+  if(!name||!lastRun){$('nm').focus();return}
+  try{localStorage.setItem('boulderRunName',name)}catch(e){}
+  $('subBtn').disabled=true;
+  try{
+    await sb('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({name,...lastRun})});
+    $('sub').hidden=true;msg.textContent='Score saved. Check the board.';lastRun=null;loadBoard();
+  }catch(err){$('subBtn').disabled=false;msg.textContent='Could not save the score. Try again.'}
+  msg.hidden=false;
+});
+loadBoard();
 setMute(muted);$('snd').addEventListener('click',()=>{audioInit();setMute(!muted)});
 const fs=$('fs'),frameEl=$('frame');
 if(document.fullscreenEnabled){fs.hidden=false;fs.addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await frameEl.requestFullscreen()}catch(e){fs.hidden=true}})}
@@ -325,6 +370,7 @@ function die(){
   SFX.die();
   mode='dead';S.gap=0;S.shake=16;burst(S.p.x,S.y,'#c9a46a',30,160);
   const dist=Math.floor(S.y/10),score=dist+S.bonus;
+  lastRun={score,distance:dist,bananas:S.idols,close_calls:S.close,duration_s:Math.max(1,Math.round(S.t))};
   const nb=score>best;if(nb){best=score;try{localStorage.setItem('boulderRunBest',best)}catch(e){}}
   setTimeout(()=>{
     $('ovTitle').textContent='Flattened!';
@@ -332,6 +378,8 @@ function die(){
     const rows=[['Distance',dist+' m'],['Bananas',S.idols],['Close calls',S.close],['Score',score],['Best',best]];
     const st=$('ovStats');st.innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');st.hidden=false;
     $('go').textContent='Run again';$('over').hidden=false;
+    $('subMsg').hidden=true;
+    if(lbOn&&score>0){$('sub').hidden=false;$('subBtn').disabled=false;try{$('nm').value=localStorage.getItem('boulderRunName')||''}catch(e){}}
   },900);
 }
 
