@@ -209,7 +209,7 @@ for(const ev of['pointerup','pointerleave','pointercancel'])ts.addEventListener(
 $('tJump').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play')jump();else start()});
 $('go').addEventListener('click',start);
 // ---------- shared leaderboard (Supabase REST) ----------
-const SB_URL='',SB_KEY='';
+const SB_URL='https://ahbgnytjmdfzhcaskpkh.supabase.co',SB_KEY='sb_publishable_y1Bz2YKPNMM5clZ-IWAk2A_Y7lkBPeI';
 const lbOn=!!(SB_URL&&SB_KEY);
 let lastRun=null;
 async function sb(path,opt={}){
