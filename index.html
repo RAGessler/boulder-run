@@ -12,17 +12,21 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-main{max-width:760px;margin:auto;padding:16px 16px 28px}
-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:10px}
-h1{font:400 clamp(32px,7vw,48px)/1.05 "Alfa Slab One",Georgia,serif;margin:0;color:var(--sand);letter-spacing:.5px;text-shadow:0 3px 0 #000a}
+main{max-width:1400px;margin:auto;padding:10px 16px 24px;--sw:min(calc(100vw - 52px),calc((100dvh - 140px)*.8))}
+.layout{display:grid;gap:14px 24px;justify-content:center;align-items:start}
+@media(min-width:1000px){main{--sw:min(calc(100vw - 340px),calc((100dvh - 140px)*.8))}.layout{grid-template-columns:auto 250px}.side{padding-top:6px}.side .help,.side .legend{display:flex;flex-direction:column;gap:8px}.side .legend{margin-top:18px}}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-bottom:8px}
+header p{flex:1 1 220px;order:3}@media(min-width:700px){header p{order:0}}
+#fs{font-size:15px;padding:8px 16px;min-height:40px;box-shadow:0 3px 0 #8a3f0e}
+h1{font:400 clamp(28px,4.5vw,40px)/1.05 "Alfa Slab One",Georgia,serif;margin:0;color:var(--sand);letter-spacing:.5px;text-shadow:0 3px 0 #000a}
 header p{margin:0;opacity:.85}
-.frame{background:var(--stone);padding:10px;border-radius:14px;box-shadow:inset 0 0 0 3px #5a4630,inset 0 0 0 6px #241a10,0 14px 40px #0008}
+.frame{width:calc(var(--sw) + 20px);max-width:100%;margin:auto;background:var(--stone);padding:10px;border-radius:14px;box-shadow:inset 0 0 0 3px #5a4630,inset 0 0 0 6px #241a10,0 14px 40px #0008}
 .hud{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:4px 6px 10px;font-weight:600;font-size:15px}
 .hud b{font:400 20px "Alfa Slab One",Georgia,serif;color:var(--sand);margin-left:4px}
 .meter{flex:1 1 160px;display:flex;align-items:center;gap:8px}
 .bar{flex:1;height:12px;background:#1a120a;border-radius:7px;overflow:hidden;box-shadow:inset 0 0 0 1px #6b5539}
 .bar i{display:block;height:100%;width:50%;background:var(--torch);border-radius:7px;transition:background .2s}
-.stage{position:relative;width:min(100%,calc(74vh*.8));aspect-ratio:4/5;margin:auto;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage{position:relative;width:100%;aspect-ratio:4/5;margin:auto;border-radius:8px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100%;height:100%}
 .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:radial-gradient(closest-side,#000a,#0006 70%,#0003);gap:10px}
 .over[hidden]{display:none}
@@ -36,9 +40,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .pad{display:none;gap:10px;margin-top:10px}
 .pad button{flex:1;padding:14px 0;font-size:17px}
 @media (pointer:coarse){.pad{display:flex}}
-.help{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:14px;opacity:.9}
+.help{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;opacity:.9}
+.frame:fullscreen{--sw:min(calc(100vw - 20px),calc((100vh - 64px)*.8));width:100%;height:100%;max-width:none;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.frame:fullscreen>*{width:var(--sw)}
 kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3;border-radius:5px;padding:1px 6px}
-.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;margin-top:10px;font-size:14px;opacity:.85}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px;margin-top:10px;font-size:15px;opacity:.85}
 </style>
 </head>
 <body>
@@ -46,8 +52,10 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <header>
 <h1>Boulder Run</h1>
 <p>The temple wants its banana back. Run.</p>
+<button id="fs" hidden>Full screen</button>
 </header>
-<div class="frame">
+<div class="layout">
+<div class="frame" id="frame">
 <div class="hud">
 <span>Distance<b id="dist">0 m</b></span>
 <span>Bananas<b id="idols">0</b></span>
@@ -69,6 +77,7 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <button id="tJump">Jump</button>
 </div>
 </div>
+<div class="side">
 <div class="help">
 <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> steer</span>
 <span><kbd>↓</kbd> <kbd>S</kbd> or <kbd>Shift</kbd> sprint</span>
@@ -81,6 +90,8 @@ kbd{font:600 13px "Work Sans",sans-serif;background:#0004;border:1px solid #fff3
 <span>Mud slows you down</span>
 <span>Close calls and bananas score bonus</span>
 <span>The boulder drifts: sidestep it if it catches you</span>
+</div>
+</div>
 </div>
 </main>
 <script>
@@ -129,6 +140,9 @@ ts.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true});
 for(const ev of['pointerup','pointerleave','pointercancel'])ts.addEventListener(ev,()=>touchSprint=false);
 $('tJump').addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='play')jump();else start()});
 $('go').addEventListener('click',start);
+const fs=$('fs'),frameEl=$('frame');
+if(document.fullscreenEnabled){fs.hidden=false;fs.addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await frameEl.requestFullscreen()}catch(e){fs.hidden=true}})}
+document.addEventListener('fullscreenchange',()=>{fs.textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 
 function jump(){const p=S.p;if(p.air<=0&&p.stun<=0)p.air=0.55}
 function start(){reset();mode='play';$('over').hidden=true;cv.focus?.()}
@@ -305,10 +319,33 @@ function drawObs(o,cam){
   if(y<-60||y>LH+60)return;
   switch(o.type){
     case'mud':ctx.fillStyle='#6b4a2a';ell(x,y,o.r+4,o.r*0.6);ctx.fillStyle='#7d5a35';ell(x-5,y-2,o.r-6,o.r*0.38);ctx.fillStyle='#9a774d';circ(x+8,y-3,2.5);circ(x-10,y+2,1.8);break;
-    case'pit':
-      ctx.fillStyle='#8a6a3e';ell(x,y,o.r+4,o.r*0.75+3);
-      ctx.fillStyle='#1a1008';ell(x,y,o.r,o.r*0.72);
-      ctx.fillStyle='#b9b2a2';for(let i=0;i<5;i++){const a=x-o.r*0.6+i*o.r*0.3;ctx.beginPath();ctx.moveTo(a-3,y+6);ctx.lineTo(a,y-4+(i%2)*3);ctx.lineTo(a+3,y+6);ctx.fill()}break;
+    case'pit':{
+      const w=o.r*2+4,h=o.r*1.5,x0=x-w/2,y0=y-h/2;
+      // stone rim
+      ctx.fillStyle='#0003';ctx.beginPath();ctx.roundRect(x0-7,y0-5,w+16,h+14,5);ctx.fill();
+      ctx.fillStyle='#a3926f';ctx.beginPath();ctx.roundRect(x0-8,y0-7,w+16,h+14,5);ctx.fill();
+      ctx.strokeStyle='#7d6c4f';ctx.lineWidth=1;
+      for(let i=1;i<5;i++){const bx=x0-8+i*(w+16)/5;ctx.beginPath();ctx.moveTo(bx,y0-7);ctx.lineTo(bx,y0);ctx.moveTo(bx-6,y0+h);ctx.lineTo(bx-6,y0+h+7);ctx.stroke()}
+      ctx.beginPath();ctx.moveTo(x0-8,y+2);ctx.lineTo(x0,y+2);ctx.moveTo(x0+w,y-3);ctx.lineTo(x0+w+8,y-3);ctx.stroke();
+      // hole: far wall face, then the dark floor
+      ctx.fillStyle='#0b0704';ctx.fillRect(x0,y0,w,h);
+      const g=ctx.createLinearGradient(0,y0,0,y0+8);g.addColorStop(0,'#6a5538');g.addColorStop(1,'#2a1e12');
+      ctx.fillStyle=g;ctx.fillRect(x0,y0,w,8);
+      const g2=ctx.createLinearGradient(0,y0+8,0,y0+h);g2.addColorStop(0,'#000');g2.addColorStop(1,'#24180d');
+      ctx.fillStyle=g2;ctx.fillRect(x0,y0+8,w,h-8);
+      // bone
+      ctx.strokeStyle='#d9d2bf';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0+5,y0+h-4);ctx.lineTo(x0+12,y0+h-6);ctx.stroke();
+      // spikes, two rows, tall and metal
+      for(let row=0;row<2;row++){
+        const by=y0+h*(row?0.98:0.62),n=row?6:5,sp=w/(n+0.2),ht=row?13:10;
+        for(let i=0;i<n;i++){
+          const sx=x0+sp*(i+0.6)-(row?0:sp*0.1),tip=by-ht-((i+row)%2)*3;
+          ctx.fillStyle='#8f949b';ctx.beginPath();ctx.moveTo(sx-3.2,by);ctx.lineTo(sx,tip);ctx.lineTo(sx+3.2,by);ctx.fill();
+          ctx.fillStyle='#e4e8ee';ctx.beginPath();ctx.moveTo(sx-3.2,by);ctx.lineTo(sx,tip);ctx.lineTo(sx,by);ctx.fill();
+          if((i*7+row)%4===1){ctx.fillStyle='#8a2a18';ctx.beginPath();ctx.moveTo(sx-1,tip+3);ctx.lineTo(sx,tip);ctx.lineTo(sx+1,tip+3);ctx.fill()}
+        }
+      }
+      break}
     case'stone':
       ctx.fillStyle='#0003';ell(x+3,y+6,o.r+2,o.r*0.6);
       ctx.fillStyle='#7d7569';ell(x,y,o.r,o.r*0.85);ctx.fillStyle='#958d80';ell(x-3,y-3,o.r*0.6,o.r*0.45);
