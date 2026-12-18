@@ -321,6 +321,9 @@ function update(dt){
   const want=Math.max(-170,Math.min(170,(p.x-S.bx)*track+S.bw));
   S.bvx+=(want-S.bvx)*Math.min(1,dt*1.8);
   S.bx+=S.bvx*dt;
+  // the closer it gets, the less it may stray from the monkey's line
+  const allow=28+Math.max(0,S.gap-BR)*0.75,off=S.bx-p.x;
+  if(Math.abs(off)>allow){const ex=Math.abs(off)-allow;S.bx-=Math.sign(off)*ex*Math.min(1,dt*7);S.bvx*=0.9}
   const bl=WALL+BR*0.7,br=LW-WALL-BR*0.7;
   if(S.bx<bl||S.bx>br){S.bx=Math.max(bl,Math.min(br,S.bx));S.bvx=-S.bvx*0.6;S.bw=-S.bw;if(S.gap<PY+BR){S.shake=Math.max(S.shake,5);SFX.wall();burst(S.bx+(S.bx<LW/2?-BR*0.7:BR*0.7),S.y-S.gap,'#3a6b35',8,90)}}
   S.rot+=vb*dt/BR;
@@ -562,7 +565,7 @@ function drawBoulder(x,y){
   ctx.fillStyle=g;circ(x,y,BR);
   ctx.save();ctx.beginPath();ctx.arc(x,y,BR,0,6.283);ctx.clip();
   for(let k=0;k<6;k++){
-    const a=S.rot+k*1.05,yy=y+Math.cos(a)*BR,vis=Math.sin(a);
+    const a=-S.rot+k*1.05,yy=y+Math.cos(a)*BR,vis=Math.sin(a);
     if(vis<0)continue;
     ctx.strokeStyle=`rgba(50,40,30,${0.25+vis*0.45})`;ctx.lineWidth=1+vis*2.5;
     ctx.beginPath();const wob=hash(k)*14-7;
